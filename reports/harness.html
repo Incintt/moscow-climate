@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Харнесс проекта moscow-climate — отчёт</title>
+<style>
+  :root {
+    --ink: #172033;
+    --muted: #5d6b82;
+    --line: #dde3ec;
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --brand: #12355b;
+    --accent: #0f9d8a;
+    --accent-soft: #e3f5f1;
+    --warn: #c2410c;
+    --warn-soft: #fff0e6;
+    --good: #15803d;
+    --good-soft: #e9f8ee;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .page { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
+  .hero {
+    background: linear-gradient(135deg, #0d2947 0%, #12355b 55%, #0f5f72 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 30px 32px 28px;
+    box-shadow: 0 12px 30px rgba(18, 53, 91, .18);
+  }
+  .brand { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; font-weight: 700; }
+  .hero h1 { margin: 10px 0 4px; font-size: 30px; line-height: 1.2; }
+  .hero .period { margin: 0 0 18px; font-size: 14px; opacity: .8; }
+  .summary {
+    margin: 0;
+    font-size: 16px;
+    background: rgba(255, 255, 255, .1);
+    border-left: 4px solid #5fe0cc;
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+  section { margin-top: 22px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: 0 4px 14px rgba(23, 32, 51, .04);
+  }
+  h2 { margin: 0 0 14px; font-size: 19px; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 14px rgba(23, 32, 51, .04);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .kpi-value { font-size: 24px; line-height: 1.15; }
+  .kpi-note { font-style: normal; font-size: 12px; border-radius: 6px; padding: 2px 6px; align-self: flex-start; }
+  .kpi-note.up { background: var(--good-soft); color: var(--good); }
+  .kpi-note.down { background: var(--warn-soft); color: var(--warn); }
+  .kpi-note.flat { background: #eef1f6; color: var(--muted); }
+  .bars { display: flex; flex-direction: column; gap: 12px; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 130px; gap: 12px; align-items: center; }
+  .bar-label { font-size: 14px; font-weight: 600; }
+  .bar-track { background: #edf1f7; border-radius: 8px; height: 22px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #0f9d8a, #35c4ae); border-radius: 8px; min-width: 2px; }
+  .bar-value { font-size: 13px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: #f8fafc; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+  .method-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .method-item { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .method-item span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+  .method-item b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  ul.clean { margin: 0; padding-left: 20px; }
+  ul.clean li { margin: 6px 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 12px; }
+  @media (max-width: 760px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .method-grid, .two-col { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 96px 1fr 92px; gap: 8px; }
+    .hero { padding: 22px 20px; }
+    .hero h1 { font-size: 24px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    .card, .kpi { box-shadow: none; }
+  }
+
+  .subtitle { color: var(--muted); font-size: 13px; margin: -8px 0 12px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .table-scroll { overflow-x: auto; }
+  .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: #f1f4f9; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  .scheme svg { width: 100%; height: auto; display: block; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eef1f6; color: var(--muted); }
+  .badge.ok { background: var(--accent-soft); color: #0b6f62; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div class="brand">HARNESS · OPENCODE 2.5.1 · DEEPSEEK-V4.1-FLASH-FREE</div>
+    <h1>Как устроена работа с агентом</h1>
+    <p class="period">Проект moscow-climate · источник: AGENTS.md, opencode.json, .opencode/, глобальный конфиг OpenCode</p>
+    <p class="summary">Связка строится вокруг правил проекта и субагента-ревьюера: план проверяется до сбора данных, цифры считает Python, отчёт собирается по шаблону skill html-report. Проектные permissions защищают сырые данные и опасные команды.</p>
+  </header>
+
+  <section class="kpis" aria-label="Ключевые показатели">
+    <div class="kpi">
+      <span class="kpi-label">Субагентов в проекте</span>
+      <b class="kpi-value">1</b>
+      <i class="kpi-note up">plan-reviewer · gate плана</i>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Skills в проекте</span>
+      <b class="kpi-value">1</b>
+      <i class="kpi-note up">html-report · шаблон отчёта</i>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Команд в проекте</span>
+      <b class="kpi-value">1</b>
+      <i class="kpi-note up">/build-reports · одна сборка</i>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">MCP подключено</span>
+      <b class="kpi-value">3</b>
+      <i class="kpi-note flat">глобально · не в репозитории</i>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Схема связки</h2>
+    <p class="subtitle">Я → opencode (модель) → AGENTS.md → субагенты, skills, команды, MCP → scripts/ → data/ → reports/.</p>
+    <div class="scheme"><svg viewBox="0 0 880 686" role="img" aria-label="Схема связки с агентом" xmlns="http://www.w3.org/2000/svg"><rect x="335" y="4" width="210" height="78" rx="14" fill="#0f9d8a" stroke="#0f9d8a" stroke-width="1.5"/><text x="440" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">Пользователь</text><text x="440" y="55" text-anchor="middle" font-size="10.5" fill="#d7f3ee">запрос, подтверждения</text><line x1="440" y1="82" x2="440" y2="97" stroke="#8aa0b8" stroke-width="2"/><path d="M 435 93 L 440 102 L 445 93" fill="none" stroke="#8aa0b8" stroke-width="2"/><rect x="335" y="104" width="210" height="78" rx="14" fill="#12355b" stroke="#12355b" stroke-width="1.5"/><text x="440" y="134" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">opencode 2.5.1</text><text x="440" y="155" text-anchor="middle" font-size="10.5" fill="#dbe8f5">модель deepseek-v4.1-flash-free</text><line x1="440" y1="182" x2="440" y2="197" stroke="#8aa0b8" stroke-width="2"/><path d="M 435 193 L 440 202 L 445 193" fill="none" stroke="#8aa0b8" stroke-width="2"/><rect x="335" y="204" width="210" height="78" rx="14" fill="#ffffff" stroke="#c9d4e2" stroke-width="1.5"/><text x="440" y="234" text-anchor="middle" font-size="14" font-weight="700" fill="#172033">AGENTS.md</text><text x="440" y="255" text-anchor="middle" font-size="10.5" fill="#5d6b82">правила проекта и данные</text><line x1="440" y1="282" x2="440" y2="297" stroke="#8aa0b8" stroke-width="2"/><path d="M 435 293 L 440 302 L 445 293" fill="none" stroke="#8aa0b8" stroke-width="2"/><rect x="335" y="304" width="210" height="78" rx="14" fill="#ffffff" stroke="#c9d4e2" stroke-width="1.5"/><text x="440" y="334" text-anchor="middle" font-size="14" font-weight="700" fill="#172033">Субагент · skill · команда · MCP</text><text x="440" y="355" text-anchor="middle" font-size="10.5" fill="#5d6b82">plan-reviewer, html-report, /build-reports, basic-memory / playwright / github</text><line x1="440" y1="382" x2="440" y2="397" stroke="#8aa0b8" stroke-width="2"/><path d="M 435 393 L 440 402 L 445 393" fill="none" stroke="#8aa0b8" stroke-width="2"/><rect x="335" y="404" width="210" height="78" rx="14" fill="#12355b" stroke="#12355b" stroke-width="1.5"/><text x="440" y="434" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">scripts/</text><text x="440" y="455" text-anchor="middle" font-size="10.5" fill="#5d6b82">fetch.py → analyze.py → build_report.py / build_harness.py</text><line x1="440" y1="482" x2="440" y2="497" stroke="#8aa0b8" stroke-width="2"/><path d="M 435 493 L 440 502 L 445 493" fill="none" stroke="#8aa0b8" stroke-width="2"/><rect x="335" y="504" width="210" height="78" rx="14" fill="#ffffff" stroke="#c9d4e2" stroke-width="1.5"/><text x="440" y="534" text-anchor="middle" font-size="14" font-weight="700" fill="#172033">data/</text><text x="440" y="555" text-anchor="middle" font-size="10.5" fill="#5d6b82">data/raw/ → data/processed/</text><line x1="440" y1="582" x2="440" y2="597" stroke="#8aa0b8" stroke-width="2"/><path d="M 435 593 L 440 602 L 445 593" fill="none" stroke="#8aa0b8" stroke-width="2"/><rect x="335" y="604" width="210" height="78" rx="14" fill="#0f9d8a" stroke="#0f9d8a" stroke-width="1.5"/><text x="440" y="634" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">reports/</text><text x="440" y="655" text-anchor="middle" font-size="10.5" fill="#d7f3ee">report.html, harness.html</text></svg></div>
+  </section>
+
+  <section class="card">
+    <h2>Элементы харнесса</h2>
+    <p class="subtitle">Каждая строка сверена с файлами репозитория и глобальным конфигом OpenCode.</p>
+    <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>Элемент</th><th>Тип</th><th>Где настроен</th><th>Что делает</th><th>Зачем в проекте</th><th>Права</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>plan-reviewer</td><td>субагент</td><td>.opencode/agents/plan-reviewer.md</td><td>Проверяет PLAN.md до сбора данных. Ничего не правит.</td><td>Gate перед сбором данных: проверяет план и реально запрашивает источник</td><td>edit * → deny; edit PLAN_REVIEW.md → allow; shell * → ask; shell curl * → allow</td></tr>
+        <tr><td>html-report</td><td>skill</td><td>.opencode/skills/html-report/</td><td>Оформляет итоги анализа в единый HTML-отчёт по готовому шаблону. Используй, когда просят «отчёт», «итоги», «оформи результат», «сделай HTML».</td><td>Единый офлайн-HTML по шаблону (SKILL.md, template.html) при каждой пересборке</td><td>нет своих прав; запускается основным агентом</td></tr>
+        <tr><td>/build-reports</td><td>команда</td><td>.opencode/commands/build-reports.md</td><td>Пересобрать данные и оба HTML-отчёта одной командой</td><td>Одна команда для пересборки данных и обоих отчётов</td><td>наследует права основной сессии</td></tr>
+        <tr><td>basic-memory</td><td>MCP (local)</td><td>~/.config/opencode/opencode.json (глобально)</td><td>Подключён командой /home/sshishlenin/.local/bin/uvx basic-memory mcp</td><td>Память курса и заметки; в проекте не обязателен для пересборки.</td><td>права MCP-инструментов; проектные permissions их не переопределяют</td></tr>
+        <tr><td>github</td><td>MCP (local)</td><td>~/.config/opencode/opencode.json (глобально)</td><td>Подключён командой /home/sshishlenin/.local/bin/github-mcp-server-opencode</td><td>Проверка репозитория и публикация через GitHub CLI/MCP.</td><td>права MCP-инструментов; проектные permissions их не переопределяют</td></tr>
+        <tr><td>playwright</td><td>MCP (local)</td><td>~/.config/opencode/opencode.json (глобально)</td><td>Подключён командой npx -y @playwright/mcp@latest --isolated</td><td>Открыть источник в браузере и сверить цифры вручную.</td><td>права MCP-инструментов; проектные permissions их не переопределяют</td></tr>
+        <tr><td>superpowers</td><td>плагин (глобальный)</td><td>~/.config/opencode/opencode.json</td><td>Набор процессных skills (brainstorming, systematic-debugging и др.)</td><td>Дисциплина планирования, ревью и отладки в ходе проекта</td><td>shell:sudo * → deny (глобальная policy); остальное по правилам сессии</td></tr>
+        <tr><td>desktop-notify</td><td>плагин (глобальный)</td><td>~/.config/opencode/opencode.json</td><td>Toast-уведомления Windows на permission.asked и завершение/ошибку сессии</td><td>Уведомлять о запросах прав и конце долгих запусков; в репозиторий не входит</td><td>shell:sudo * → deny (глобальная policy); остальное по правилам сессии</td></tr>
+        <tr><td>AGENTS.md</td><td>правила проекта</td><td>AGENTS.md</td><td>Источник, структура папок, запрет ручной правки HTML и data/raw, безопасность</td><td>Агент читает правила до любых действий в репозитории</td><td>инструкции, не технические права</td></tr>
+        <tr><td>opencode.json</td><td>конфиг проекта</td><td>opencode.json</td><td>Проектные permissions: shell → ask, git status/diff/log и python3 scripts/* → allow, правка data/raw/* → deny</td><td>Ограничить опасные команды и защитить сырые данные</td><td>shell * → ask; shell git status* → allow; shell git diff* → allow; shell git log* → allow; shell python3 scripts/* → allow; shell curl * → ask; edit data/raw/* → deny; edit PLAN.md → ask; read *.env → deny; read *.env.* → deny</td></tr>
+      </tbody>
+    </table>
+  </div>
+  </section>
+
+  <section class="card">
+    <h2>Что намеренно не подключено</h2>
+    <ul class="clean">
+        <li>Свой MCP-сервер для Open-Meteo — не нужен: источник отдаёт один JSON по HTTPS, хватает scripts/fetch.py на стандартной библиотеке Python.</li>
+        <li>context7 MCP — в глобальном конфиге помечен disabled; проект использует только стандартную библиотеку Python, поэтому свежая документация библиотек не требуется.</li>
+        <li>Внешние библиотеки (pandas, plotly, requests) — не подключались: расчёты, SVG-графики и HTML собираются стандартной библиотекой, установка зависимостей не нужна.</li>
+        <li>Публикация и необратимые действия — только после подтверждения пользователя; секреты и .env не коммитятся.</li>
+        <li>Отключённые MCP в глобальном конфиге: context7.</li>
+    </ul>
+  </section>
+
+  <footer>Подготовлено 2026-12-19 · moscow-climate · harness · отчёт открывается офлайн, без внешних ресурсов</footer>
+</div>
+</body>
+</html>

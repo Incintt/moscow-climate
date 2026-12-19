@@ -29,4 +29,31 @@ Open-Meteo Historical Weather API (архив погоды), набор ERA5, к
 
 ## Как воспроизвести
 
-Пока заглушка: команды появятся вместе со скриптами в `scripts/`.
+Нужен Python 3.10+ и доступ в интернет только для первой загрузки данных. Внешние библиотеки не требуются — всё на стандартной библиотеке.
+
+```bash
+python3 scripts/build.py
+```
+
+Команда последовательно запускает:
+
+1. `scripts/fetch.py` — если в `data/raw/` уже есть выгрузка, проверяет её и использует повторно; `--force` скачивает свежую;
+2. `scripts/analyze.py` — считает метрики и тренды, пишет CSV/JSON в `data/processed/`;
+3. `scripts/build_report.py` — собирает `reports/report.html`;
+4. `scripts/build_harness.py` — собирает `reports/harness.html`.
+
+Чтобы заново скачать данные из Open-Meteo:
+
+```bash
+python3 scripts/build.py --refresh
+```
+
+HTML-отчёты открываются офлайн одним файлом. Команда OpenCode `/build-reports` запускает ту же сборку.
+
+## Правила проекта
+
+- `AGENTS.md` — правила для агента (источник, запрет ручной правки `data/raw/` и HTML, безопасность).
+- `PLAN.md` — вопросы, источник, метод и ограничения.
+- `PLAN_REVIEW.md` — ревью плана субагентом `plan-reviewer`, вердикт `APPROVED`.
+- `opencode.json` — permissions проекта.
+

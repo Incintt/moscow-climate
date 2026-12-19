@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{НАЗВАНИЕ_ОТЧЁТА}}</title>
+<style>
+  :root {
+    --ink: #172033;
+    --muted: #5d6b82;
+    --line: #dde3ec;
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --brand: #12355b;
+    --accent: #0f9d8a;
+    --accent-soft: #e3f5f1;
+    --warn: #c2410c;
+    --warn-soft: #fff0e6;
+    --good: #15803d;
+    --good-soft: #e9f8ee;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .page { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
+  .hero {
+    background: linear-gradient(135deg, #0d2947 0%, #12355b 55%, #0f5f72 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 30px 32px 28px;
+    box-shadow: 0 12px 30px rgba(18, 53, 91, .18);
+  }
+  .brand { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; font-weight: 700; }
+  .hero h1 { margin: 10px 0 4px; font-size: 30px; line-height: 1.2; }
+  .hero .period { margin: 0 0 18px; font-size: 14px; opacity: .8; }
+  .summary {
+    margin: 0;
+    font-size: 16px;
+    background: rgba(255, 255, 255, .1);
+    border-left: 4px solid #5fe0cc;
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+  section { margin-top: 22px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 22px;
+    box-shadow: 0 4px 14px rgba(23, 32, 51, .04);
+  }
+  h2 { margin: 0 0 14px; font-size: 19px; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 14px rgba(23, 32, 51, .04);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .kpi-value { font-size: 24px; line-height: 1.15; }
+  .kpi-note { font-style: normal; font-size: 12px; border-radius: 6px; padding: 2px 6px; align-self: flex-start; }
+  .kpi-note.up { background: var(--good-soft); color: var(--good); }
+  .kpi-note.down { background: var(--warn-soft); color: var(--warn); }
+  .kpi-note.flat { background: #eef1f6; color: var(--muted); }
+  .bars { display: flex; flex-direction: column; gap: 12px; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 130px; gap: 12px; align-items: center; }
+  .bar-label { font-size: 14px; font-weight: 600; }
+  .bar-track { background: #edf1f7; border-radius: 8px; height: 22px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #0f9d8a, #35c4ae); border-radius: 8px; min-width: 2px; }
+  .bar-value { font-size: 13px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: #f8fafc; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+  .method-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .method-item { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .method-item span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+  .method-item b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  ul.clean { margin: 0; padding-left: 20px; }
+  ul.clean li { margin: 6px 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 12px; }
+  @media (max-width: 760px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .method-grid, .two-col { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 96px 1fr 92px; gap: 8px; }
+    .hero { padding: 22px 20px; }
+    .hero h1 { font-size: 24px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .page { max-width: none; padding: 0; }
+    .card, .kpi { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div class="brand">РОК-СЕЙЛЗ · Аналитика продаж</div>
+    <h1>{{НАЗВАНИЕ_ОТЧЁТА}}</h1>
+    <p class="period">{{ПЕРИОД}}</p>
+    <p class="summary">{{ВЫВОД}}</p>
+  </header>
+
+  <section class="kpis" aria-label="Ключевые показатели">
+    <!-- KPI: повторить блок 3–4 раза -->
+    <div class="kpi">
+      <span class="kpi-label">{{KPI_МЕТКА}}</span>
+      <b class="kpi-value">{{KPI_ЗНАЧЕНИЕ}}</b>
+      <i class="kpi-note {{KPI_ТОН}}">{{KPI_КОММЕНТАРИЙ}}</i>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>{{ЗАГОЛОВОК_ГРАФИКА}}</h2>
+    <div class="bars">
+      <!-- БАР: повторить по числу категорий/периодов -->
+      <div class="bar-row">
+        <div class="bar-label">{{БАР_МЕТКА}}</div>
+        <div class="bar-track"><div class="bar-fill" style="width: {{БАР_ШИРИНА}}%"></div></div>
+        <div class="bar-value">{{БАР_ЗНАЧЕНИЕ}}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>{{ЗАГОЛОВОК_ТАБЛИЦЫ}}</h2>
+    <table>
+      <thead>
+        <tr>{{ЗАГОЛОВКИ_ТАБЛИЦЫ}}</tr>
+      </thead>
+      <tbody>
+        <!-- СТРОКА: повторить по числу строк -->
+        <tr>{{ЯЧЕЙКИ_СТРОКИ}}</tr>
+      </tbody>
+      <tfoot>
+        <tr>{{ИТОГОВАЯ_СТРОКА}}</tr>
+      </tfoot>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Как считали</h2>
+    <div class="method-grid">
+      <div class="method-item"><span>Источник</span><b>{{ИСТОЧНИК}}</b></div>
+      <div class="method-item"><span>Скрипт</span><b>{{СКРИПТ}}</b></div>
+      <div class="method-item"><span>Период</span><b>{{ПЕРИОД_РАСЧЁТА}}</b></div>
+    </div>
+    <ul class="clean" style="margin-top: 14px;">
+      <!-- ПУНКТ: повторить -->
+      <li>{{МЕТОДИКА}}</li>
+    </ul>
+  </section>
+
+  <section class="two-col">
+    <div class="card">
+      <h2>Ограничения</h2>
+      <ul class="clean">
+        <!-- ПУНКТ: повторить -->
+        <li>{{ОГРАНИЧЕНИЕ}}</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Что делать дальше</h2>
+      <ul class="clean">
+        <!-- ПУНКТ: повторить -->
+        <li>{{ДЕЙСТВИЕ}}</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>Подготовлено {{ДАТА}} · РОК-СЕЙЛЗ · отчёт открывается офлайн, без внешних ресурсов</footer>
+</div>
+</body>
+</html>
