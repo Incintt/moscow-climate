@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Собирает reports/harness.html: схема связки с агентом по реальным файлам проекта."""
+"""Собирает reports/harness.html только из файлов проекта.
+
+Генератор не читает глобальный конфиг OpenCode и другие файлы пользователя:
+отчёт должен одинаково собираться на другой машине после клонирования репозитория.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +22,120 @@ from report_common import (
 )
 
 OUT = ROOT / "reports" / "harness.html"
-GLOBAL_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
+
+# Факты аудита по истории инструментальных вызовов при создании исследования.
+# В истории сессий проекта нет вызовов MCP-инструментов: использованы только
+# встроенные инструменты OpenCode, субагент plan-reviewer и локальные CLI.
+CREATION_TOOLS = [
+    [
+        "shell",
+        "встроенный инструмент OpenCode",
+        "Запуск curl, git, gh, python3, node и opencode run --agent plan-reviewer; через него же собирались отчёты и проверялись цифры.",
+    ],
+    [
+        "read / write / edit",
+        "встроенные инструменты OpenCode",
+        "Чтение уроков и шаблона html-report, создание файлов проекта, правка PLAN.md после первого ревью и точечные правки README.md.",
+    ],
+    [
+        "webfetch",
+        "встроенный инструмент OpenCode",
+        "Запрос документации Open-Meteo Historical Weather API при выборе источника.",
+    ],
+    [
+        "question",
+        "встроенный инструмент OpenCode",
+        "Выбор темы исследования и подтверждение публикации репозитория на GitHub.",
+    ],
+    [
+        "execute / glob",
+        "встроенные инструменты OpenCode",
+        "HTTP-запрос к Open-Meteo и поиск файлов в двух сессиях субагента plan-reviewer.",
+    ],
+    [
+        "plan-reviewer",
+        "субагент OpenCode (.opencode/agents/plan-reviewer.md)",
+        "Два запуска через opencode run --agent plan-reviewer: проверка PLAN.md, реальный запрос к источнику и запись PLAN_REVIEW.md до APPROVED.",
+    ],
+    [
+        "curl, git, gh, python3",
+        "локальные CLI, запущенные через shell",
+        "Проверка API, git-коммиты, создание публичного репозитория GitHub через gh, расчёты и сборка отчётов.",
+    ],
+    [
+        "playwright-core + Chromium",
+        "локальная Node-библиотека через shell (не MCP)",
+        "Открытие страниц курса при чтении уроков и визуальная проверка HTML; в скрипты сборки проекта не входит.",
+    ],
+    [
+        "MCP-серверы",
+        "0 использованных серверов",
+        "В истории инструментальных вызовов при создании исследования нет обращений к MCP; в проектном opencode.json секции mcp нет.",
+    ],
+]
+
+REBUILD_TOOLS = [
+    [
+        "Python 3.10+ (стандартная библиотека)",
+        "среда выполнения",
+        "Обязательно",
+        "csv, json, urllib.request, statistics, pathlib, html: внешние пакеты и pip не нужны.",
+    ],
+    [
+        "scripts/build.py",
+        "точка входа",
+        "Обязательно",
+        "Последовательно запускает fetch.py → analyze.py → build_report.py → build_harness.py.",
+    ],
+    [
+        "scripts/fetch.py",
+        "загрузка и проверка сырья",
+        "Обязательно",
+        "Проверяет сохранённый JSON (10 958 дней, без пропусков и дублей); сеть нужна только для --refresh или первой загрузки.",
+    ],
+    [
+        "scripts/analyze.py",
+        "расчёты",
+        "Обязательно",
+        "Считает годовые, зимние и сезонные метрики и МНК-тренды, пишет data/processed/ и meta.json.",
+    ],
+    [
+        "scripts/build_report.py + report_common.py",
+        "сборка report.html",
+        "Обязательно",
+        "Берёт только data/processed/ и CSS из template.html; цифры в HTML не вводятся руками.",
+    ],
+    [
+        "scripts/build_harness.py",
+        "сборка harness.html",
+        "Обязательно",
+        "Читает только файлы репозитория и константы аудита; глобальный конфиг OpenCode не использует.",
+    ],
+    [
+        ".opencode/skills/html-report/template.html",
+        "шаблон и стили",
+        "Обязательно",
+        "Единый офлайн-шаблон обоих HTML-отчётов; подключается из scripts/report_common.py.",
+    ],
+    [
+        "data/raw/moscow_daily_2026-12-19.json",
+        "снимок источника",
+        "Обязательно для офлайна",
+        "Позволяет пересобрать отчёты без сети; при --refresh скачивается заново и проверяется.",
+    ],
+    [
+        "opencode + команда /build-reports",
+        "необязательная обёртка",
+        "Необязательно",
+        "Только запускает python3 scripts/build.py; без OpenCode сборка полностью воспроизводится из терминала.",
+    ],
+    [
+        "MCP-серверы, Node.js, pip-пакеты",
+        "внешние инструменты",
+        "Не нужны",
+        "Для повторной сборки не требуются: отчёты и графики строятся стандартной библиотекой Python.",
+    ],
+]
 
 
 def read_frontmatter(path: Path) -> dict:
@@ -44,20 +161,35 @@ def norm_effect(entries: list[dict]) -> str:
     return "; ".join(parts)
 
 
+def parse_agent_permissions(path: Path) -> list[dict]:
+    entries: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        match = re.match(
+            r'\s*-\s*\{\s*action:\s*"([^"]+)",\s*resource:\s*"([^"]+)",\s*effect:\s*"([^"]+)"\s*\}',
+            line,
+        )
+        if match:
+            entries.append({"action": match.group(1), "resource": match.group(2), "effect": match.group(3)})
+    return entries
+
+
 def build_scheme() -> str:
     boxes = [
-        ("Пользователь", "запрос, подтверждения"),
-        ("opencode 2.5.1", "модель deepseek-v4.1-flash-free"),
+        ("Я", "запрос и подтверждения"),
+        ("opencode (модель)", "модель из настроек OpenCode"),
         ("AGENTS.md", "правила проекта и данные"),
-        ("Субагент · skill · команда · MCP", "plan-reviewer, html-report, /build-reports, basic-memory / playwright / github"),
+        ("Субагенты · skills · MCP", "plan-reviewer · html-report; MCP: 0"),
         ("scripts/", "fetch.py → analyze.py → build_report.py / build_harness.py"),
         ("data/", "data/raw/ → data/processed/"),
         ("reports/", "report.html, harness.html"),
     ]
     width = 880
-    box_w, box_h, gap = 210, 78, 22
+    box_w, box_h, gap = 250, 80, 22
     x = (width - box_w) / 2
-    parts = [f'<svg viewBox="0 0 {width} {int(box_h * 7 + gap * 6 + 8)}" role="img" aria-label="Схема связки с агентом" xmlns="http://www.w3.org/2000/svg">']
+    parts = [
+        f'<svg viewBox="0 0 {width} {int(box_h * 7 + gap * 6 + 8)}" role="img" '
+        'aria-label="Схема связки с агентом" xmlns="http://www.w3.org/2000/svg">'
+    ]
     for i, (title, subtitle) in enumerate(boxes):
         y = 4 + i * (box_h + gap)
         fill = "#0f9d8a" if i in (0, 6) else "#12355b" if i in (1, 4) else "#ffffff"
@@ -65,232 +197,153 @@ def build_scheme() -> str:
         text_color = "#ffffff" if i in (0, 1, 4, 6) else "#172033"
         sub_color = "#d7f3ee" if i in (0, 6) else "#dbe8f5" if i == 1 else "#5d6b82"
         parts.append(
-            f'<rect x="{x:.0f}" y="{y}" width="{box_w}" height="{box_h}" rx="14" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>'
+            f'<rect x="{x:.0f}" y="{y}" width="{box_w}" height="{box_h}" rx="14" '
+            f'fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>'
         )
         parts.append(
-            f'<text x="{width / 2:.0f}" y="{y + 30}" text-anchor="middle" font-size="14" font-weight="700" fill="{text_color}">{esc(title)}</text>'
+            f'<text x="{width / 2:.0f}" y="{y + 31}" text-anchor="middle" font-size="14" '
+            f'font-weight="700" fill="{text_color}">{esc(title)}</text>'
         )
         parts.append(
-            f'<text x="{width / 2:.0f}" y="{y + 51}" text-anchor="middle" font-size="10.5" fill="{sub_color}">{esc(subtitle)}</text>'
+            f'<text x="{width / 2:.0f}" y="{y + 53}" text-anchor="middle" font-size="10.5" '
+            f'fill="{sub_color}">{esc(subtitle)}</text>'
         )
         if i < len(boxes) - 1:
             y1 = y + box_h
             y2 = y + box_h + gap
             parts.append(
-                f'<line x1="{width / 2:.0f}" y1="{y1}" x2="{width / 2:.0f}" y2="{y2 - 7}" stroke="#8aa0b8" stroke-width="2"/>'
+                f'<line x1="{width / 2:.0f}" y1="{y1}" x2="{width / 2:.0f}" y2="{y2 - 7}" '
+                'stroke="#8aa0b8" stroke-width="2"/>'
             )
             parts.append(
-                f'<path d="M {width / 2 - 5:.0f} {y2 - 11} L {width / 2:.0f} {y2 - 2} L {width / 2 + 5:.0f} {y2 - 11}" fill="none" stroke="#8aa0b8" stroke-width="2"/>'
+                f'<path d="M {width / 2 - 5:.0f} {y2 - 11} L {width / 2:.0f} {y2 - 2} '
+                f'L {width / 2 + 5:.0f} {y2 - 11}" fill="none" stroke="#8aa0b8" stroke-width="2"/>'
             )
     parts.append("</svg>")
     return '<div class="scheme">' + "".join(parts) + "</div>"
 
 
-def main() -> None:
+def project_elements() -> tuple[list[list[str]], dict]:
     project_cfg = json.loads((ROOT / "opencode.json").read_text(encoding="utf-8"))
-    global_cfg = json.loads(GLOBAL_CONFIG.read_text(encoding="utf-8")) if GLOBAL_CONFIG.exists() else {}
     project_perm = project_cfg.get("permissions", [])
-    global_mcp = global_cfg.get("mcp", {}).get("servers", {})
-    plugins = global_cfg.get("plugins", [])
+    has_mcp = bool(project_cfg.get("mcp"))
+    agent_path = ROOT / ".opencode" / "agents" / "plan-reviewer.md"
+    agent_perm = parse_agent_permissions(agent_path)
+    agent_fm = read_frontmatter(agent_path)
 
-    agent_files = sorted((ROOT / ".opencode" / "agents").glob("*.md"))
-    agents = []
-    for path in agent_files:
-        fm = read_frontmatter(path)
-        permissions = []
-        for line in path.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\s*-\s*\{\s*action:\s*\"([^\"]+)\",\s*resource:\s*\"([^\"]+)\",\s*effect:\s*\"([^\"]+)\"\s*\}", line)
-            if m:
-                permissions.append({"action": m.group(1), "resource": m.group(2), "effect": m.group(3)})
-        agents.append(
-            {
-                "name": path.stem,
-                "file": str(path.relative_to(ROOT)),
-                "description": fm.get("description", ""),
-                "mode": fm.get("mode", "—"),
-                "permissions": norm_effect(permissions),
-            }
-        )
+    skill_dir = ROOT / ".opencode" / "skills" / "html-report"
+    skill_fm = read_frontmatter(skill_dir / "SKILL.md")
+    skill_files = ", ".join(p.name for p in sorted(skill_dir.iterdir()) if p.is_file())
 
-    skills_dir = ROOT / ".opencode" / "skills"
-    skills = []
-    for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
-        fm = read_frontmatter(skill_md)
-        files = ", ".join(p.name for p in sorted(skill_md.parent.iterdir()) if p.is_file())
-        skills.append(
-            {
-                "name": fm.get("name", skill_md.parent.name),
-                "file": str(skill_md.parent.relative_to(ROOT)) + "/",
-                "files": files,
-                "description": fm.get("description", ""),
-                "permissions": "нет своих прав; запускается основным агентом",
-            }
-        )
+    command_path = ROOT / ".opencode" / "commands" / "build-reports.md"
+    command_fm = read_frontmatter(command_path)
 
-    commands_dir = ROOT / ".opencode" / "commands"
-    commands = []
-    for cmd_md in sorted(commands_dir.glob("*.md")):
-        text = cmd_md.read_text(encoding="utf-8")
-        fm = read_frontmatter(cmd_md)
-        body = text.split("---", 2)[-1].strip().splitlines()[0] if "---" in text else ""
-        commands.append(
-            {
-                "name": "/" + cmd_md.stem,
-                "file": str(cmd_md.relative_to(ROOT)),
-                "description": fm.get("description", body),
-                "permissions": "наследует права основной сессии",
-            }
-        )
+    rows = [
+        [
+            "AGENTS.md",
+            "правила проекта",
+            "AGENTS.md",
+            "Фиксирует тему, источник, структуру папок, запрет ручной правки data/raw и HTML, порядок plan-reviewer → APPROVED → сбор данных, безопасность.",
+            "Агент читает правила до любых действий в репозитории.",
+            "Инструкции; технических прав не даёт.",
+        ],
+        [
+            agent_path.stem,
+            "субагент",
+            str(agent_path.relative_to(ROOT)),
+            agent_fm.get("description", "Проверяет PLAN.md и реально запрашивает источник; сам ничего не правит, кроме PLAN_REVIEW.md."),
+            "Gate перед сбором данных: без APPROVED в PLAN_REVIEW.md данные не собираем.",
+            norm_effect(agent_perm),
+        ],
+        [
+            skill_fm.get("name", "html-report"),
+            "skill",
+            str(skill_dir.relative_to(ROOT)) + "/",
+            f"{skill_fm.get('description', '')} Файлы: {skill_files}. Шаблон задаёт офлайн-вёрстку и секции отчётов.",
+            "Единый вид report.html и harness.html при каждой пересборке; CSS берётся из template.html.",
+            "Своих прав нет; шаблон читает scripts/report_common.py при сборке.",
+        ],
+        [
+            "/" + command_path.stem,
+            "команда OpenCode",
+            str(command_path.relative_to(ROOT)),
+            command_fm.get("description", "Пересобирает данные и оба отчёта командой python3 scripts/build.py."),
+            "Одна команда для повторной сборки из чата OpenCode; необязательна, если запускать build.py из терминала.",
+            "Наследует права основной сессии.",
+        ],
+        [
+            "opencode.json",
+            "конфиг проекта",
+            "opencode.json",
+            "Задаёт permissions проекта; секции mcp нет, MCP-серверы не подключены.",
+            "Ограничивает опасные действия и защищает сырые данные; переносим вместе с репозиторием.",
+            norm_effect(project_perm),
+        ],
+    ]
+    meta = {"mcp_configured": has_mcp}
+    return rows, meta
 
-    # MCP и плагины из глобального конфига (проектный opencode.json MCP не задаёт)
-    mcp_rows = []
-    for name, cfg in sorted(global_mcp.items()):
-        if cfg.get("disabled"):
-            continue
-        kind = "remote" if cfg.get("type") == "remote" else "local"
-        cmd = cfg.get("url") or " ".join(cfg.get("command", []))
-        mcp_rows.append(
-            {
-                "name": name,
-                "type": "MCP (" + kind + ")",
-                "file": "~/.config/opencode/opencode.json (глобально)",
-                "what": f"Подключён командой {cmd}",
-                "why": {
-                    "basic-memory": "Память курса и заметки; в проекте не обязателен для пересборки.",
-                    "playwright": "Открыть источник в браузере и сверить цифры вручную.",
-                    "github": "Проверка репозитория и публикация через GitHub CLI/MCP.",
-                }.get(name, "Подключён в глобальной конфигурации OpenCode."),
-                "permissions": "права MCP-инструментов; проектные permissions их не переопределяют",
-            }
-        )
 
-    disabled_global = [name for name, cfg in global_mcp.items() if cfg.get("disabled")]
-    plugin_rows = []
-    for plugin in plugins:
-        is_desktop = "desktop-notify" in plugin
-        plugin_rows.append(
-            {
-                "name": "desktop-notify" if is_desktop else "superpowers",
-                "type": "плагин (глобальный)",
-                "file": "~/.config/opencode/opencode.json",
-                "what": (
-                    "Toast-уведомления Windows на permission.asked и завершение/ошибку сессии"
-                    if is_desktop
-                    else "Набор процессных skills (brainstorming, systematic-debugging и др.)"
-                ),
-                "why": (
-                    "Уведомлять о запросах прав и конце долгих запусков; в репозиторий не входит"
-                    if is_desktop
-                    else "Дисциплина планирования, ревью и отладки в ходе проекта"
-                ),
-                "permissions": "shell:sudo * → deny (глобальная policy); остальное по правилам сессии",
-            }
-        )
+def main() -> None:
+    elements, meta = project_elements()
 
-    rows = []
-    for a in agents:
-        rows.append(
-            {
-                "name": a["name"],
-                "type": "субагент",
-                "file": a["file"],
-                "what": a["description"],
-                "why": "Gate перед сбором данных: проверяет план и реально запрашивает источник",
-                "permissions": a["permissions"],
-            }
-        )
-    for s in skills:
-        rows.append(
-            {
-                "name": s["name"],
-                "type": "skill",
-                "file": s["file"],
-                "what": s["description"],
-                "why": f"Единый офлайн-HTML по шаблону ({s['files']}) при каждой пересборке",
-                "permissions": s["permissions"],
-            }
-        )
-    for c in commands:
-        rows.append(
-            {
-                "name": c["name"],
-                "type": "команда",
-                "file": c["file"],
-                "what": c["description"],
-                "why": "Одна команда для пересборки данных и обоих отчётов",
-                "permissions": c["permissions"],
-            }
-        )
-    for m in mcp_rows:
-        rows.append(m)
-    for p in plugin_rows:
-        rows.append(p)
-
-    # Элементы, описанные в правилах/файлах
-    rows.append(
-        {
-            "name": "AGENTS.md",
-            "type": "правила проекта",
-            "file": "AGENTS.md",
-            "what": "Источник, структура папок, запрет ручной правки HTML и data/raw, безопасность",
-            "why": "Агент читает правила до любых действий в репозитории",
-            "permissions": "инструкции, не технические права",
-        }
+    elements_table = table(
+        ["Элемент", "Тип", "Файл с настройкой", "Что делает", "Зачем в проекте", "Какие права"],
+        elements,
     )
-    rows.append(
-        {
-            "name": "opencode.json",
-            "type": "конфиг проекта",
-            "file": "opencode.json",
-            "what": "Проектные permissions: shell → ask, git status/diff/log и python3 scripts/* → allow, правка data/raw/* → deny",
-            "why": "Ограничить опасные команды и защитить сырые данные",
-            "permissions": norm_effect(project_perm),
-        }
+    creation_table = table(
+        ["Инструмент", "Тип", "Что делал при создании исследования"],
+        CREATION_TOOLS,
     )
-
-    harness_table = table(
-        ["Элемент", "Тип", "Где настроен", "Что делает", "Зачем в проекте", "Права"],
-        [[r["name"], r["type"], r["file"], r["what"], r["why"], r["permissions"]] for r in rows],
+    rebuild_table = table(
+        ["Инструмент или файл", "Тип", "Обязателен", "Зачем нужен при пересборке"],
+        REBUILD_TOOLS,
     )
 
     not_connected = [
-        "Свой MCP-сервер для Open-Meteo — не нужен: источник отдаёт один JSON по HTTPS, хватает scripts/fetch.py на стандартной библиотеке Python.",
-        "context7 MCP — в глобальном конфиге помечен disabled; проект использует только стандартную библиотеку Python, поэтому свежая документация библиотек не требуется.",
-        "Внешние библиотеки (pandas, plotly, requests) — не подключались: расчёты, SVG-графики и HTML собираются стандартной библиотекой, установка зависимостей не нужна.",
-        "Публикация и необратимые действия — только после подтверждения пользователя; секреты и .env не коммитятся.",
+        "MCP-серверы — не подключены и не использовались: в проектном opencode.json нет секции mcp, в истории создания нет MCP-вызовов. Open-Meteo доступен по HTTPS/JSON через curl, webfetch и urllib, GitHub — через gh CLI; проект не зависит от глобальных MCP пользователя.",
+        "Внешние Python-библиотеки (pandas, numpy, matplotlib, requests) — не подключены: расчёты, SVG-графики, HTML и проверка данных работают на стандартной библиотеке, установка пакетов не нужна.",
+        "Node.js, playwright-core и браузер — не входят в сборку: использовались только при создании для чтения уроков и визуальной проверки HTML; скрипты сборки их не вызывают.",
+        "Глобальные плагины и настройки OpenCode — не читаются скриптами проекта; build_harness.py берёт данные только из файлов репозитория и констант аудита.",
+        "Секреты, токены и ключи API — не нужны: Open-Meteo открыт без ключа, .env исключён через .gitignore, в репозитории секретов нет.",
+        "CI и внешний линтер — не подключены: проверка воспроизводимости выполняется запуском python3 scripts/build.py.",
     ]
-    if disabled_global:
-        not_connected.append(
-            "Отключённые MCP в глобальном конфиге: " + ", ".join(sorted(disabled_global)) + "."
-        )
     not_html = "".join(f"        <li>{esc(item)}</li>\n" for item in not_connected)
 
     kpi_html = kpis(
         [
-            ("Субагентов в проекте", str(len(agents)), "plan-reviewer · gate плана", "up"),
-            ("Skills в проекте", str(len(skills)), "html-report · шаблон отчёта", "up"),
-            ("Команд в проекте", str(len(commands)), "/build-reports · одна сборка", "up"),
-            ("MCP подключено", str(len(mcp_rows)), "глобально · не в репозитории", "flat"),
+            ("MCP использовано", "0", "в истории вызовов MCP нет", "flat"),
+            ("Субагентов в проекте", "1", "plan-reviewer · gate плана", "up"),
+            ("Skills в проекте", "1", "html-report · шаблон отчёта", "up"),
+            ("Команд в проекте", "1", "/build-reports · сборка", "up"),
         ]
     )
 
     body = "\n\n".join(
         [
             hero(
-                "HARNESS · OPENCODE 2.5.1 · DEEPSEEK-V4.1-FLASH-FREE",
+                "HARNESS · OPENCODE · MCP НЕ ИСПОЛЬЗОВАЛИСЬ",
                 "Как устроена работа с агентом",
-                "Проект moscow-climate · источник: AGENTS.md, opencode.json, .opencode/, глобальный конфиг OpenCode",
-                "Связка строится вокруг правил проекта и субагента-ревьюера: план проверяется до сбора данных, цифры считает Python, отчёт собирается по шаблону skill html-report. Проектные permissions защищают сырые данные и опасные команды.",
+                "Проект moscow-climate · источники: AGENTS.md, opencode.json, PLAN_REVIEW.md, .opencode/, scripts/",
+                "Связка проекта состоит из правил AGENTS.md, субагента plan-reviewer, skill html-report с шаблоном и команды /build-reports. MCP-серверы при создании не использовались; повторная сборка выполняется стандартной библиотекой Python и не зависит от глобального конфига OpenCode.",
             ),
             kpi_html,
-            '  <section class="card">\n    <h2>Схема связки</h2>\n    <p class="subtitle">Я → opencode (модель) → AGENTS.md → субагенты, skills, команды, MCP → scripts/ → data/ → reports/.</p>\n'
-            f"    {build_scheme()}\n  </section>",
-            '  <section class="card">\n    <h2>Элементы харнесса</h2>\n    <p class="subtitle">Каждая строка сверена с файлами репозитория и глобальным конфигом OpenCode.</p>\n'
-            f"    {harness_table}\n  </section>",
+            '  <section class="card">\n    <h2>Схема связки</h2>\n    <p class="subtitle">Я → opencode (модель) → AGENTS.md → субагенты, skills, MCP → scripts/ → data/ → reports/.</p>\n'
+            f"    {build_scheme()}\n"
+            '    <p class="note">MCP-серверы в проекте не настроены и при создании не использовались; на схеме ветка MCP равна нулю.</p>\n  </section>',
+            '  <section class="card">\n    <h2>Инструменты, участвовавшие в создании исследования</h2>\n    <p class="subtitle">Только фактические вызовы из истории работы над проектом: встроенные инструменты OpenCode, субагент и локальные CLI. MCP-вызовов нет.</p>\n'
+            f"    {creation_table}\n  </section>",
+            '  <section class="card">\n    <h2>Инструменты, необходимые для повторной сборки</h2>\n    <p class="subtitle">Минимальный набор для <code>python3 scripts/build.py</code>: Python 3.10+ и файлы репозитория. MCP, Node.js, браузер и внешние пакеты не требуются.</p>\n'
+            f"    {rebuild_table}\n  </section>",
+            '  <section class="card">\n    <h2>Элементы харнесса проекта и права</h2>\n    <p class="subtitle">Каждая строка сверена с файлами репозитория; глобальные настройки пользователя не учитываются.</p>\n'
+            f"    {elements_table}\n"
+            '    <p class="note">MCP-серверов в репозитории нет: в opencode.json отсутствует секция mcp'
+            + (" (обнаружена неожиданная секция — проверьте конфиг)." if meta["mcp_configured"] else ".")
+            + "</p>\n  </section>",
             '  <section class="card">\n    <h2>Что намеренно не подключено</h2>\n    <ul class="clean">\n'
             + not_html
             + "    </ul>\n  </section>",
-            footer("2026-12-19", "moscow-climate · harness"),
+            footer("2026-12-19", "moscow-climate · harness · сборка без глобального конфига"),
         ]
     )
 
